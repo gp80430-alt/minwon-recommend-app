@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>민원 분야 추천 서비스</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f4f4f9;
+        }
+        .container {
+            text-align: center;
+            padding: 40px;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #333;
+        }
+        input[type="text"] {
+            width: 80%;
+            padding: 12px;
+            margin-top: 20px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+        }
+        button {
+            padding: 12px 25px;
+            margin-top: 15px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        #result {
+            margin-top: 30px;
+            font-size: 18px;
+            color: #333;
+            height: 30px; /* 결과 또는 스피너가 표시될 공간 확보 */
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border-left-color: #007bff;
+            animation: spin 1s ease infinite;
+            margin: 30px auto 0;
+            display: none; /* 평소에는 숨김 */
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>다산콜센터 민원 분야 추천</h1>
+    <input type="text" id="keyword" placeholder="키워드를 입력하세요 (예: 주차)">
+    <button onclick="searchCategory()">검색</button>
+    <div id="result"></div>
+    <div id="spinner" class="spinner"></div>
+</div>
+
+<script>
+    // 1단계에서 복사한 Supabase URL과 anon key를 아래에 붙여넣으세요.
+    const SUPABASE_URL = 'https://nwnkwrakttthekxbkcbf.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im53bmt3cmFrdHR0aGVreGJrY2JmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgxNzUzMTIsImV4cCI6MjA3Mzc1MTMxMn0.HpOxUXjWaLP4507O9RBO76m7e61KfWqsE6kYXNq1iwc';
+
+    // 💡 수정된 부분: 변수 이름을 supabaseClient로 변경하여 충돌을 해결했습니다.
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function searchCategory() {
+        const keyword = document.getElementById('keyword').value;
+        const resultDiv = document.getElementById('result');
+        const spinner = document.getElementById('spinner');
+
+        if (!keyword) {
+            resultDiv.textContent = "키워드를 입력해주세요.";
+            return;
+        }
+
+        resultDiv.textContent = '';
+        spinner.style.display = 'block';
+
+        try {
+            // 💡 수정된 부분: 새로 만든 supabaseClient 변수를 사용합니다.
+            const { data, error } = await supabaseClient
+                .from('complaints')
+                .select('민원분야')
+                .ilike('질문내용', `%${keyword}%`);
+
+            if (error) {
+                throw error;
+            }
+
+            if (data && data.length > 0) {
+                const categoryCounts = data.reduce((acc, { 민원분야 }) => {
+                    acc[민원분야] = (acc[민원분야] || 0) + 1;
+                    return acc;
+                }, {});
+
+                const mostFrequentCategory = Object.keys(categoryCounts).reduce((a, b) => categoryCounts[a] > categoryCounts[b] ? a : b);
+                
+                resultDiv.textContent = `추천 분야: ${mostFrequentCategory}`;
+            } else {
+                resultDiv.textContent = "관련 민원 분야를 찾을 수 없습니다.";
+            }
+
+        } catch (error) {
+            console.error('Error fetching data:', error);
+            resultDiv.textContent = "오류가 발생했습니다. 다시 시도해주세요.";
+        } finally {
+            spinner.style.display = 'none';
+        }
+    }
+
+    document.getElementById('keyword').addEventListener('keyup', function(event) {
+        if (event.key === 'Enter') {
+            searchCategory();
+        }
+    });
+</script>
+</body>
+</html>
